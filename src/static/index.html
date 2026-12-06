@@ -15,8 +15,19 @@
     <main>
       <section id="activities-container">
         <h3>Available Activities</h3>
+        <div class="discovery-controls">
+          <div class="form-group">
+            <label for="activity-search">Search activities:</label>
+            <input id="activity-search" type="search" placeholder="Name or description" />
+          </div>
+          <div class="form-group">
+            <label for="category-filter">Category:</label>
+            <select id="category-filter">
+              <option value="">All categories</option>
+            </select>
+          </div>
+        </div>
         <div id="activities-list">
-          <!-- Activities will be loaded here -->
           <p>Loading activities...</p>
         </div>
       </section>
@@ -38,6 +49,98 @@
           <button type="submit">Sign Up</button>
         </form>
         <div id="message" class="hidden"></div>
+        <h4 class="subsection-title">Check application status</h4>
+        <form id="application-status-form">
+          <div class="form-group">
+            <label for="status-email">Student Email:</label>
+            <input type="email" id="status-email" required placeholder="your-email@mergington.edu" />
+          </div>
+          <button type="submit">Check status</button>
+        </form>
+        <div id="application-status" aria-live="polite"></div>
+      </section>
+
+      <section id="organizer-container">
+        <h3>Organizer tools</h3>
+        <p>Organizer access requires the server's configured organizer token.</p>
+        <form id="organizer-login-form">
+          <div class="form-group">
+            <label for="organizer-token">Organizer token:</label>
+            <input id="organizer-token" type="password" autocomplete="current-password" required />
+          </div>
+          <button type="submit">Unlock tools</button>
+          <button id="organizer-logout" type="button" class="secondary-button hidden">Lock tools</button>
+        </form>
+        <div id="organizer-message" class="hidden" aria-live="polite"></div>
+
+        <div id="organizer-workbench" class="hidden">
+          <h4 class="subsection-title">Create or edit activity</h4>
+          <form id="organizer-activity-form">
+            <input id="editing-activity-name" type="hidden" />
+            <div class="form-group">
+              <label for="organizer-name">Activity name:</label>
+              <input id="organizer-name" maxlength="100" required />
+            </div>
+            <div class="form-group">
+              <label for="organizer-description">Description:</label>
+              <textarea id="organizer-description" maxlength="2000" required></textarea>
+            </div>
+            <div class="form-group">
+              <label for="organizer-schedule">Schedule:</label>
+              <input id="organizer-schedule" maxlength="200" required />
+            </div>
+            <div class="form-group">
+              <label for="organizer-capacity">Maximum participants:</label>
+              <input id="organizer-capacity" type="number" min="1" max="500" required />
+            </div>
+            <div class="form-group">
+              <label for="organizer-category">Category:</label>
+              <input id="organizer-category" maxlength="100" required />
+            </div>
+            <div class="form-group">
+              <label for="organizer-subcategory">Subcategory:</label>
+              <input id="organizer-subcategory" maxlength="100" />
+            </div>
+            <div class="form-group age-fields">
+              <div>
+                <label for="organizer-min-age">Minimum age:</label>
+                <input id="organizer-min-age" type="number" min="0" max="18" />
+              </div>
+              <div>
+                <label for="organizer-max-age">Maximum age:</label>
+                <input id="organizer-max-age" type="number" min="0" max="18" />
+              </div>
+            </div>
+            <div class="form-group">
+              <label for="organizer-location">Location:</label>
+              <input id="organizer-location" maxlength="200" />
+            </div>
+            <div class="form-group">
+              <label for="organizer-price">Price (leave blank for free):</label>
+              <input id="organizer-price" type="number" min="0" step="0.01" />
+            </div>
+            <div class="form-group">
+              <label for="organizer-format">Learning format:</label>
+              <input id="organizer-format" maxlength="100" placeholder="In person, online, or hybrid" />
+            </div>
+            <div class="form-group">
+              <label for="organizer-activity-status">Publication status:</label>
+              <select id="organizer-activity-status">
+                <option value="draft">Draft</option>
+                <option value="published">Published</option>
+                <option value="archived">Archived</option>
+              </select>
+            </div>
+            <button type="submit">Save activity</button>
+            <button id="cancel-activity-edit" type="button" class="secondary-button hidden">Cancel edit</button>
+          </form>
+
+          <h4 class="subsection-title">Manage activities</h4>
+          <div id="organizer-activities" class="organizer-list"></div>
+
+          <h4 class="subsection-title">Pending applications</h4>
+          <div id="pending-applications" class="organizer-list"></div>
+        </div>
       </section>
     </main>
 
