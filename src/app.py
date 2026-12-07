@@ -37,6 +37,14 @@ SEED_ACTIVITIES = (
         "participants": ("emma@mergington.edu", "sophia@mergington.edu"),
     },
     {
+        "name": "GitHub Skills",
+        "description": "Learn practical coding and collaboration skills through GitHub Certifications",
+        "schedule": "Mondays and Wednesdays, 3:30 PM - 5:00 PM",
+        "max_participants": 25,
+        "category": "Technology",
+        "participants": (),
+    },
+    {
         "name": "Gym Class",
         "description": "Physical education and sports activities",
         "schedule": "Mondays, Wednesdays, Fridays, 2:00 PM - 3:00 PM",
@@ -183,27 +191,25 @@ def initialize_database() -> None:
             CREATE INDEX IF NOT EXISTS applications_status_idx ON applications(status);
             """
         )
-        count = connection.execute("SELECT COUNT(*) FROM activities").fetchone()[0]
-        if count == 0:
-            for activity in SEED_ACTIVITIES:
-                connection.execute(
-                    """
-                    INSERT INTO activities (
-                        name, description, schedule, max_participants, category, status
-                    ) VALUES (?, ?, ?, ?, ?, 'published')
-                    """,
-                    (
-                        activity["name"],
-                        activity["description"],
-                        activity["schedule"],
-                        activity["max_participants"],
-                        activity["category"],
-                    ),
-                )
-                connection.executemany(
-                    "INSERT INTO participants (activity_name, email) VALUES (?, ?)",
-                    ((activity["name"], email) for email in activity["participants"]),
-                )
+        for activity in SEED_ACTIVITIES:
+            connection.execute(
+                """
+                INSERT OR IGNORE INTO activities (
+                    name, description, schedule, max_participants, category, status
+                ) VALUES (?, ?, ?, ?, ?, 'published')
+                """,
+                (
+                    activity["name"],
+                    activity["description"],
+                    activity["schedule"],
+                    activity["max_participants"],
+                    activity["category"],
+                ),
+            )
+            connection.executemany(
+                "INSERT OR IGNORE INTO participants (activity_name, email) VALUES (?, ?)",
+                ((activity["name"], email) for email in activity["participants"]),
+            )
 
 
 def require_organizer(x_organizer_token: str | None = Header(default=None)) -> None:
