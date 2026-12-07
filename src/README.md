@@ -6,9 +6,9 @@ A FastAPI application for discovering extracurricular activities, submitting app
 
 - Browse, search, and filter published activities by category.
 - View schedules, capacity, age guidance, location, price, and learning format.
-- Submit enrollment applications and check their status by email.
+- Submit enrollment applications, join full-activity waitlists, and check status by email.
 - Review applications and create, edit, publish, archive, or unregister participants as an organizer.
-- Persist activities, participants, and applications in SQLite.
+- Persist activities, participants, applications, and waitlists in SQLite.
 
 ## Getting Started
 
@@ -28,12 +28,12 @@ Open the site at <http://localhost:8000/>. API documentation is available at <ht
 
 | Method | Endpoint | Description |
 | --- | --- | --- |
-| `GET` | `/activities` | List published activities and their approved participants. |
+| `GET` | `/activities` | List published activities, approved participants, and waitlist counts. |
 | `GET` | `/categories` | List categories used by published activities. |
-| `POST` | `/activities/{activity_name}/signup?email=student@mergington.edu` | Submit an enrollment application. |
+| `POST` | `/activities/{activity_name}/signup?email=student@mergington.edu` | Submit an enrollment application or join the waitlist when full. |
 | `GET` | `/applications?email=student@mergington.edu` | Check application statuses for an email address. |
 
-New applications start as `pending`. Students are added to the participant list only after an organizer approves them. Applications for full activities cannot be approved.
+Applications for activities with space start as `pending`; students join a FIFO waitlist when an activity is full. Duplicate applications and waitlist entries are rejected. When an organizer unregisters a participant, the first student on the waitlist is automatically promoted to the participant list with an `approved` status. The signup response reports `pending` or `waitlisted`, and the application-status endpoint includes waitlisted entries.
 
 ## Organizer API
 
@@ -47,6 +47,6 @@ Organizer endpoints require the `X-Organizer-Token` header to match the server's
 | `PATCH` | `/organizer/activities/{activity_name}/status?status=published` | Change status to `draft`, `published`, or `archived`. |
 | `GET` | `/organizer/applications?status=pending` | List applications, optionally filtered by status. |
 | `PATCH` | `/organizer/applications/{application_id}` | Approve or reject a pending application. |
-| `DELETE` | `/activities/{activity_name}/unregister?email=student@mergington.edu` | Remove a participant. |
+| `DELETE` | `/activities/{activity_name}/unregister?email=student@mergington.edu` | Remove a participant and promote the next waitlisted student, if present. |
 
 The browser's Organizer tools accept the configured token and keep it in session storage for the current browser session. Use HTTPS when exposing the app outside a trusted local network.
