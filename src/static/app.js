@@ -2,6 +2,7 @@ document.addEventListener("DOMContentLoaded", () => {
   const activitiesList = document.getElementById("activities-list");
   const activitySelect = document.getElementById("activity");
   const signupForm = document.getElementById("signup-form");
+  const signupButton = signupForm.querySelector('button[type="submit"]');
   const messageDiv = document.getElementById("message");
   const categoryFilter = document.getElementById("category-filter");
   const activitySearch = document.getElementById("activity-search");
@@ -17,6 +18,13 @@ document.addEventListener("DOMContentLoaded", () => {
 
   let allActivities = {};
   let organizerToken = "";
+
+  function updateSignupButton() {
+    const activity = allActivities[activitySelect.value];
+    const isFull = activity
+      && activity.participants.length >= activity.max_participants;
+    signupButton.textContent = isFull ? "Join Waitlist" : "Sign Up";
+  }
 
   function showMessage(element, text, kind) {
     element.textContent = text;
@@ -73,6 +81,9 @@ document.addEventListener("DOMContentLoaded", () => {
           "p",
           `Availability: ${Math.max(0, details.max_participants - details.participants.length)} spots left`,
         );
+        if (details.waitlist_count > 0) {
+          appendText(card, "p", `Waitlist: ${details.waitlist_count} student(s)`);
+        }
         appendText(card, "p", metadataText(details), "activity-metadata");
 
         const participantsContainer = document.createElement("div");
@@ -108,6 +119,7 @@ document.addEventListener("DOMContentLoaded", () => {
         activitySelect.add(new Option(name, name));
       });
 
+    updateSignupButton();
     if (!activitiesList.childElementCount) {
       appendText(activitiesList, "p", "No activities match your search.");
     }
@@ -409,6 +421,7 @@ document.addEventListener("DOMContentLoaded", () => {
       const result = await readResponse(response);
       showMessage(messageDiv, result.message, "success");
       signupForm.reset();
+      updateSignupButton();
       await fetchActivities();
     } catch (error) {
       showMessage(messageDiv, error.message || "Failed to submit application.", "error");
@@ -441,6 +454,7 @@ document.addEventListener("DOMContentLoaded", () => {
 
   activitySearch.addEventListener("input", renderActivities);
   categoryFilter.addEventListener("change", renderActivities);
+  activitySelect.addEventListener("change", updateSignupButton);
 
   const storedToken = sessionStorage.getItem(organizerTokenKey);
   if (storedToken) {

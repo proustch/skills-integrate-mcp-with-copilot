@@ -179,6 +179,13 @@ def initialize_database() -> None:
                 email TEXT NOT NULL,
                 PRIMARY KEY (activity_name, email)
             );
+            CREATE TABLE IF NOT EXISTS waitlist (
+                id INTEGER PRIMARY KEY AUTOINCREMENT,
+                activity_name TEXT NOT NULL REFERENCES activities(name) ON DELETE CASCADE,
+                email TEXT NOT NULL,
+                created_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP,
+                UNIQUE (activity_name, email)
+            );
             CREATE TABLE IF NOT EXISTS applications (
                 id INTEGER PRIMARY KEY AUTOINCREMENT,
                 activity_name TEXT NOT NULL REFERENCES activities(name) ON DELETE CASCADE,
@@ -189,6 +196,8 @@ def initialize_database() -> None:
             );
             CREATE INDEX IF NOT EXISTS applications_email_idx ON applications(email);
             CREATE INDEX IF NOT EXISTS applications_status_idx ON applications(status);
+            CREATE INDEX IF NOT EXISTS waitlist_activity_order_idx
+                ON waitlist(activity_name, created_at, id);
             """
         )
         for activity in SEED_ACTIVITIES:
@@ -257,6 +266,10 @@ def activity_response(connection: sqlite3.Connection, row: sqlite3.Row) -> dict:
             (activity["name"],),
         )
     ]
+    activity["waitlist_count"] = connection.execute(
+        "SELECT COUNT(*) FROM waitlist WHERE activity_name = ?",
+        (activity["name"],),
+    ).fetchone()[0]
     return activity
 
 
@@ -328,24 +341,55 @@ def signup_for_activity(activity_name: str, email: str):
             """,
             (activity_name, email),
         ).fetchone()
-        if existing_participant or pending_application:
-            raise HTTPException(status_code=400, detail="Student already has an application")
+        existing_waitlist_entry = connection.execute(
+            "SELECT 1 FROM waitlist WHERE activity_name = ? AND email = ?",
+            (activity_name, email),
+        ).fetchone()
+        if existing_participant or pending_application or existing_waitlist_entry:
+            raise HTTPException(
+                status_code=400,
+                detail="Student already has an application or waitlist entry",
+            )
 
         participant_count = connection.execute(
             "SELECT COUNT(*) FROM participants WHERE activity_name = ?",
             (activity_name,),
         ).fetchone()[0]
         if participant_count >= activity["max_participants"]:
-            raise HTTPException(status_code=409, detail="Activity is full")
-
-        connection.execute(
-            """
-            INSERT INTO applications (activity_name, email, status)
-            VALUES (?, ?, 'pending')
-            """,
-            (activity_name, email),
-        )
-    return {"message": f"Application submitted for {activity_name}", "status": "pending"}
+            connection.execute(
+                "INSERT INTO waitlist (activity_name, email) VALUES (?, ?)",
+                (activity_name, email),
+            )
+            position = connection.execute(
+                """
+                SELECT COUNT(*) FROM waitlist
+                WHERE activity_name = ? AND (created_at, id) <= (
+                    SELECT created_at, id FROM waitlist
+                    WHERE activity_name = ? AND email = ?
+                )
+                """,
+                (activity_name, activity_name, email),
+            ).fetchone()[0]
+            result = {
+                "message": (
+                    f"{activity_name} is full; added to the waitlist at position {position}"
+                ),
+                "status": "waitlisted",
+                "position": position,
+            }
+        else:
+            connection.execute(
+                """
+                INSERT INTO applications (activity_name, email, status)
+                VALUES (?, ?, 'pending')
+                """,
+                (activity_name, email),
+            )
+            result = {
+                "message": f"Application submitted for {activity_name}",
+                "status": "pending",
+            }
+    return result
 
 
 @app.get("/applications")
@@ -359,7 +403,30 @@ def get_student_applications(email: str):
             """,
             (email,),
         ).fetchall()
-        return [dict(application) for application in applications]
+        waitlist_entries = connection.execute(
+            """
+            SELECT activity_name, email, created_at
+            FROM waitlist WHERE email = ?
+            """,
+            (email,),
+        ).fetchall()
+        results = [dict(application) for application in applications]
+        results.extend(
+            {
+                "id": None,
+                "activity_name": entry["activity_name"],
+                "email": entry["email"],
+                "status": "waitlisted",
+                "created_at": entry["created_at"],
+                "updated_at": None,
+            }
+            for entry in waitlist_entries
+        )
+        return sorted(
+            results,
+            key=lambda item: (item["created_at"], item["id"] or 0),
+            reverse=True,
+        )
 
 
 @app.delete("/activities/{activity_name}/unregister")
@@ -395,7 +462,40 @@ def unregister_from_activity(
             """,
             (activity_name, email),
         )
-    return {"message": f"Unregistered {email} from {activity_name}"}
+        next_waitlisted = connection.execute(
+            """
+            SELECT id, email FROM waitlist
+            WHERE activity_name = ?
+            ORDER BY created_at, id
+            LIMIT 1
+            """,
+            (activity_name,),
+        ).fetchone()
+        if next_waitlisted is not None:
+            connection.execute(
+                "INSERT INTO participants (activity_name, email) VALUES (?, ?)",
+                (activity_name, next_waitlisted["email"]),
+            )
+            connection.execute(
+                """
+                INSERT INTO applications (activity_name, email, status)
+                VALUES (?, ?, 'approved')
+                """,
+                (activity_name, next_waitlisted["email"]),
+            )
+            connection.execute(
+                "DELETE FROM waitlist WHERE id = ?", (next_waitlisted["id"],)
+            )
+            result = {
+                "message": (
+                    f"Unregistered {email} from {activity_name}; "
+                    f"promoted {next_waitlisted['email']} from the waitlist"
+                ),
+                "promoted_email": next_waitlisted["email"],
+            }
+        else:
+            result = {"message": f"Unregistered {email} from {activity_name}"}
+    return result
 
 
 @app.get("/organizer/activities", dependencies=[Depends(require_organizer)])
