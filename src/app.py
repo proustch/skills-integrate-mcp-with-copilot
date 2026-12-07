@@ -113,7 +113,7 @@ class ActivityInput(BaseModel):
     min_age: int | None = Field(default=None, ge=0, le=18)
     max_age: int | None = Field(default=None, ge=0, le=18)
     location: str | None = Field(default=None, max_length=200)
-    price: float | None = Field(default=None, ge=0)
+    price: float | None = Field(default=None, ge=0, le=100000, allow_inf_nan=False)
     learning_format: str | None = Field(default=None, max_length=100)
     status: Literal["draft", "published", "archived"] = "draft"
 
